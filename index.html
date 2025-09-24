@@ -1,0 +1,1421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Asynchronous JavaScript Deep Dive - MERN Stack Lecture 2</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 40px 20px;
+            border-radius: 20px;
+            margin-bottom: 30px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><pattern id="grain" width="100" height="100" patternUnits="userSpaceOnUse"><circle cx="25" cy="25" r="1" fill="white" opacity="0.1"/><circle cx="75" cy="75" r="1" fill="white" opacity="0.1"/><circle cx="50" cy="10" r="0.5" fill="white" opacity="0.05"/><circle cx="20" cy="80" r="0.5" fill="white" opacity="0.05"/></pattern></defs><rect width="100" height="100" fill="url(%23grain)"/></svg>');
+            pointer-events: none;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            font-weight: 700;
+            z-index: 1;
+            position: relative;
+        }
+
+        .header .subtitle {
+            font-size: 1.2rem;
+            opacity: 0.9;
+            margin-bottom: 20px;
+            z-index: 1;
+            position: relative;
+        }
+
+        .instructor {
+            background: rgba(255,255,255,0.2);
+            padding: 15px 25px;
+            border-radius: 50px;
+            display: inline-block;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.3);
+            z-index: 1;
+            position: relative;
+        }
+
+        .section {
+            background: white;
+            margin-bottom: 30px;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .section:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 40px rgba(0,0,0,0.15);
+        }
+
+        .section-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px 30px;
+            cursor: pointer;
+            display: flex;
+            justify-content: between;
+            align-items: center;
+            transition: all 0.3s ease;
+        }
+
+        .section-header:hover {
+            background: linear-gradient(135deg, #764ba2 0%, #667eea 100%);
+        }
+
+        .section-header h2 {
+            font-size: 1.5rem;
+            flex: 1;
+        }
+
+        .toggle-icon {
+            font-size: 1.2rem;
+            transition: transform 0.3s ease;
+        }
+
+        .section-content {
+            padding: 30px;
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.5s ease;
+        }
+
+        .section.active .section-content {
+            max-height: none;
+        }
+
+        .section.active .toggle-icon {
+            transform: rotate(180deg);
+        }
+
+        .code-block {
+            background: #1e1e1e;
+            color: #d4d4d4;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+            position: relative;
+            overflow-x: auto;
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+
+        .code-block pre {
+            margin: 0;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+
+        .copy-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: #007acc;
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 12px;
+            transition: all 0.3s ease;
+        }
+
+        .copy-btn:hover {
+            background: #005a99;
+            transform: scale(1.05);
+        }
+
+        .copy-btn.copied {
+            background: #28a745;
+        }
+
+        .explanation {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+            border-left: 4px solid #667eea;
+        }
+
+        .highlight {
+            background: linear-gradient(120deg, #a8edea 0%, #fed6e3 100%);
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-weight: 600;
+        }
+
+        .comparison-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+            background: white;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+
+        .comparison-table th {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px;
+            text-align: left;
+        }
+
+        .comparison-table td {
+            padding: 15px;
+            border-bottom: 1px solid #eee;
+        }
+
+        .comparison-table tr:hover {
+            background: #f8f9fa;
+        }
+
+        .demo-container {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+            text-align: center;
+        }
+
+        .demo-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 25px;
+            cursor: pointer;
+            margin: 10px;
+            font-size: 16px;
+            transition: all 0.3s ease;
+        }
+
+        .demo-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+        }
+
+        .output {
+            background: #1e1e1e;
+            color: #00ff00;
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 15px;
+            min-height: 50px;
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            white-space: pre-wrap;
+        }
+
+        .progress-bar {
+            background: #e9ecef;
+            height: 4px;
+            border-radius: 2px;
+            margin: 20px 0;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            height: 100%;
+            width: 0%;
+            transition: width 0.5s ease;
+        }
+
+        .keyword {
+            color: #569cd6;
+        }
+
+        .string {
+            color: #ce9178;
+        }
+
+        .comment {
+            color: #6a9955;
+            font-style: italic;
+        }
+
+        .function {
+            color: #dcdcaa;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 10px;
+            }
+            
+            .header h1 {
+                font-size: 2rem;
+            }
+            
+            .section-content {
+                padding: 20px;
+            }
+            
+            .code-block {
+                font-size: 14px;
+            }
+        }
+
+        .fade-in {
+            animation: fadeIn 0.6s ease-in;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .pulse {
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header class="header fade-in">
+            <h1>🚀 Asynchronous JavaScript Deep Dive</h1>
+            <div class="subtitle">MERN Stack Development - Lecture 2</div>
+            <div class="instructor">
+                👨‍💻 <strong>Instructor:</strong> Anas Yousaf<br>
+                <small>CEO, Dot and Cross Technology & Whisper Tunnel</small>
+            </div>
+        </header>
+
+        <div class="progress-bar">
+            <div class="progress-fill" id="progressFill"></div>
+        </div>
+
+        <!-- Section 1: Callbacks Review -->
+        <section class="section fade-in">
+            <div class="section-header" onclick="toggleSection(this)">
+                <h2>📚 1. Callbacks Review</h2>
+                <span class="toggle-icon">▼</span>
+            </div>
+            <div class="section-content">
+                <div class="explanation">
+                    <h3>What are Callbacks?</h3>
+                    <p>A callback is a function passed as an argument to another function, which is then executed after some operation has completed. This is the foundation of asynchronous programming in JavaScript.</p>
+                </div>
+
+                <h4>🔍 Basic Callback Example</h4>
+                <div class="code-block">
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                    <pre><code><span class="comment">// Simple callback function</span>
+<span class="keyword">function</span> <span class="function">greet</span>(name, callback) {
+    <span class="function">console.log</span>(<span class="string">'Hello '</span> + name);
+    <span class="function">callback</span>();
+}
+
+<span class="keyword">function</span> <span class="function">sayGoodbye</span>() {
+    <span class="function">console.log</span>(<span class="string">'Goodbye!'</span>);
+}
+
+<span class="comment">// Using the callback</span>
+<span class="function">greet</span>(<span class="string">'John'</span>, sayGoodbye);</code></pre>
+                </div>
+
+                <h4>⏰ Asynchronous Callback Example</h4>
+                <div class="code-block">
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                    <pre><code><span class="comment">// Simulating an API call with setTimeout</span>
+<span class="keyword">function</span> <span class="function">fetchUserData</span>(userId, callback) {
+    <span class="function">console.log</span>(<span class="string">'Fetching user data...'</span>);
+    
+    <span class="comment">// Simulating network delay</span>
+    <span class="function">setTimeout</span>(() => {
+        <span class="keyword">const</span> userData = {
+            id: userId,
+            name: <span class="string">'John Doe'</span>,
+            email: <span class="string">'john@example.com'</span>
+        };
+        <span class="function">callback</span>(userData);
+    }, 2000);
+}
+
+<span class="comment">// Using the async callback</span>
+<span class="function">fetchUserData</span>(123, (user) => {
+    <span class="function">console.log</span>(<span class="string">'User data received:'</span>, user);
+});</code></pre>
+                </div>
+
+                <div class="demo-container">
+                    <h4>🎯 Try it yourself:</h4>
+                    <button class="demo-btn" onclick="demoCallback()">Run Callback Demo</button>
+                    <div class="output" id="callbackOutput"></div>
+                </div>
+
+                <h4>⚠️ Callback Hell Problem</h4>
+                <div class="code-block">
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                    <pre><code><span class="comment">// Example of callback hell - nested callbacks</span>
+<span class="function">getUserData</span>(userId, (user) => {
+    <span class="function">getPostsForUser</span>(user.id, (posts) => {
+        <span class="function">getCommentsForPost</span>(posts[0].id, (comments) => {
+            <span class="function">getLikesForComment</span>(comments[0].id, (likes) => {
+                <span class="comment">// This is getting hard to read and maintain!</span>
+                <span class="function">console.log</span>(<span class="string">'Finally got likes:'</span>, likes);
+            });
+        });
+    });
+});</code></pre>
+                </div>
+
+                <div class="explanation">
+                    <strong>Problems with Callbacks:</strong>
+                    <ul>
+                        <li><span class="highlight">Callback Hell</span>: Deep nesting makes code hard to read</li>
+                        <li><span class="highlight">Error Handling</span>: Difficult to handle errors consistently</li>
+                        <li><span class="highlight">Inversion of Control</span>: You lose control over when/how your callback is executed</li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 2: Promises and Promise Chaining -->
+        <section class="section fade-in">
+            <div class="section-header" onclick="toggleSection(this)">
+                <h2>🤝 2. Promises and Promise Chaining</h2>
+                <span class="toggle-icon">▼</span>
+            </div>
+            <div class="section-content">
+                <div class="explanation">
+                    <h3>What is a Promise?</h3>
+                    <p>A Promise is an object representing the eventual completion or failure of an asynchronous operation. It provides a cleaner way to handle async operations compared to callbacks.</p>
+                </div>
+
+                <h4>📝 Promise States</h4>
+                <div class="explanation">
+                    <ul>
+                        <li><span class="highlight">Pending</span>: Initial state, neither fulfilled nor rejected</li>
+                        <li><span class="highlight">Fulfilled</span>: Operation completed successfully</li>
+                        <li><span class="highlight">Rejected</span>: Operation failed</li>
+                    </ul>
+                </div>
+
+                <h4>🏗️ Creating a Promise</h4>
+                <div class="code-block">
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                    <pre><code><span class="comment">// Creating a simple promise</span>
+<span class="keyword">const</span> myPromise = <span class="keyword">new</span> <span class="function">Promise</span>((resolve, reject) => {
+    <span class="keyword">const</span> success = <span class="keyword">true</span>; <span class="comment">// Simulate success/failure</span>
+    
+    <span class="function">setTimeout</span>(() => {
+        <span class="keyword">if</span> (success) {
+            <span class="function">resolve</span>(<span class="string">'Operation completed successfully!'</span>);
+        } <span class="keyword">else</span> {
+            <span class="function">reject</span>(<span class="keyword">new</span> <span class="function">Error</span>(<span class="string">'Operation failed!'</span>));
+        }
+    }, 1000);
+});
+
+<span class="comment">// Using the promise</span>
+myPromise
+    .<span class="function">then</span>(result => <span class="function">console.log</span>(result))
+    .<span class="function">catch</span>(error => <span class="function">console.error</span>(error));</code></pre>
+                </div>
+
+                <h4>🔗 Promise Chaining</h4>
+                <div class="code-block">
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                    <pre><code><span class="comment">// Converting callback hell to promise chain</span>
+<span class="keyword">function</span> <span class="function">fetchUser</span>(userId) {
+    <span class="keyword">return</span> <span class="keyword">new</span> <span class="function">Promise</span>((resolve) => {
+        <span class="function">setTimeout</span>(() => {
+            resolve({ id: userId, name: <span class="string">'John Doe'</span> });
+        }, 1000);
+    });
+}
+
+<span class="keyword">function</span> <span class="function">fetchPosts</span>(userId) {
+    <span class="keyword">return</span> <span class="keyword">new</span> <span class="function">Promise</span>((resolve) => {
+        <span class="function">setTimeout</span>(() => {
+            resolve([{ id: 1, title: <span class="string">'Post 1'</span>, userId }]);
+        }, 1000);
+    });
+}
+
+<span class="keyword">function</span> <span class="function">fetchComments</span>(postId) {
+    <span class="keyword">return</span> <span class="keyword">new</span> <span class="function">Promise</span>((resolve) => {
+        <span class="function">setTimeout</span>(() => {
+            resolve([{ id: 1, text: <span class="string">'Great post!'</span>, postId }]);
+        }, 1000);
+    });
+}
+
+<span class="comment">// Clean promise chain</span>
+<span class="function">fetchUser</span>(123)
+    .<span class="function">then</span>(user => {
+        <span class="function">console.log</span>(<span class="string">'User:'</span>, user);
+        <span class="keyword">return</span> <span class="function">fetchPosts</span>(user.id);
+    })
+    .<span class="function">then</span>(posts => {
+        <span class="function">console.log</span>(<span class="string">'Posts:'</span>, posts);
+        <span class="keyword">return</span> <span class="function">fetchComments</span>(posts[0].id);
+    })
+    .<span class="function">then</span>(comments => {
+        <span class="function">console.log</span>(<span class="string">'Comments:'</span>, comments);
+    })
+    .<span class="function">catch</span>(error => {
+        <span class="function">console.error</span>(<span class="string">'Error:'</span>, error);
+    });</code></pre>
+                </div>
+
+                <div class="demo-container">
+                    <h4>🎯 Try Promise Chaining:</h4>
+                    <button class="demo-btn" onclick="demoPromiseChain()">Run Promise Chain Demo</button>
+                    <div class="output" id="promiseOutput"></div>
+                </div>
+
+                <h4>🚀 Promise Utility Methods</h4>
+                <div class="code-block">
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                    <pre><code><span class="comment">// Promise.all - Wait for all promises to resolve</span>
+<span class="keyword">const</span> promise1 = <span class="function">Promise.resolve</span>(3);
+<span class="keyword">const</span> promise2 = <span class="keyword">new</span> <span class="function">Promise</span>(resolve => <span class="function">setTimeout</span>(() => resolve(<span class="string">'foo'</span>), 1000));
+<span class="keyword">const</span> promise3 = <span class="function">Promise.resolve</span>(42);
+
+<span class="function">Promise.all</span>([promise1, promise2, promise3])
+    .<span class="function">then</span>(values => <span class="function">console.log</span>(values)); <span class="comment">// [3, 'foo', 42]</span>
+
+<span class="comment">// Promise.race - First promise to resolve/reject wins</span>
+<span class="keyword">const</span> fastPromise = <span class="keyword">new</span> <span class="function">Promise</span>(resolve => <span class="function">setTimeout</span>(() => resolve(<span class="string">'fast'</span>), 100));
+<span class="keyword">const</span> slowPromise = <span class="keyword">new</span> <span class="function">Promise</span>(resolve => <span class="function">setTimeout</span>(() => resolve(<span class="string">'slow'</span>), 1000));
+
+<span class="function">Promise.race</span>([fastPromise, slowPromise])
+    .<span class="function">then</span>(value => <span class="function">console.log</span>(value)); <span class="comment">// 'fast'</span>
+
+<span class="comment">// Promise.allSettled - Wait for all promises to settle (resolve or reject)</span>
+<span class="keyword">const</span> promises = [
+    <span class="function">Promise.resolve</span>(<span class="string">'success'</span>),
+    <span class="function">Promise.reject</span>(<span class="string">'error'</span>),
+    <span class="function">Promise.resolve</span>(<span class="string">'another success'</span>)
+];
+
+<span class="function">Promise.allSettled</span>(promises)
+    .<span class="function">then</span>(results => <span class="function">console.log</span>(results));</code></pre>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 3: Async/Await Syntax -->
+        <section class="section fade-in">
+            <div class="section-header" onclick="toggleSection(this)">
+                <h2>⚡ 3. Async/Await Syntax</h2>
+                <span class="toggle-icon">▼</span>
+            </div>
+            <div class="section-content">
+                <div class="explanation">
+                    <h3>What is Async/Await?</h3>
+                    <p>Async/await is syntactic sugar built on top of Promises. It allows you to write asynchronous code that looks and behaves more like synchronous code, making it easier to read and understand.</p>
+                </div>
+
+                <h4>🎯 Basic Async/Await Syntax</h4>
+                <div class="code-block">
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                    <pre><code><span class="comment">// Basic async function</span>
+<span class="keyword">async function</span> <span class="function">fetchData</span>() {
+    <span class="keyword">const</span> response = <span class="keyword">await</span> <span class="function">fetch</span>(<span class="string">'https://api.example.com/data'</span>);
+    <span class="keyword">const</span> data = <span class="keyword">await</span> response.<span class="function">json</span>();
+    <span class="keyword">return</span> data;
+}
+
+<span class="comment">// Arrow function with async</span>
+<span class="keyword">const</span> fetchUserData = <span class="keyword">async</span> (userId) => {
+    <span class="keyword">const</span> user = <span class="keyword">await</span> <span class="function">getUser</span>(userId);
+    <span class="keyword">const</span> posts = <span class="keyword">await</span> <span class="function">getUserPosts</span>(user.id);
+    <span class="keyword">return</span> { user, posts };
+};</code></pre>
+                </div>
+
+                <h4>🔄 Converting Promises to Async/Await</h4>
+                <div class="code-block">
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                    <pre><code><span class="comment">// Promise version</span>
+<span class="keyword">function</span> <span class="function">fetchUserDataPromise</span>(userId) {
+    <span class="keyword">return</span> <span class="function">fetchUser</span>(userId)
+        .<span class="function">then</span>(user => <span class="function">fetchPosts</span>(user.id))
+        .<span class="function">then</span>(posts => <span class="function">fetchComments</span>(posts[0].id))
+        .<span class="function">then</span>(comments => ({ posts, comments }))
+        .<span class="function">catch</span>(error => {
+            <span class="function">console.error</span>(<span class="string">'Error:'</span>, error);
+            <span class="keyword">throw</span> error;
+        });
+}
+
+<span class="comment">// Async/await version - much cleaner!</span>
+<span class="keyword">async function</span> <span class="function">fetchUserDataAsync</span>(userId) {
+    <span class="keyword">try</span> {
+        <span class="keyword">const</span> user = <span class="keyword">await</span> <span class="function">fetchUser</span>(userId);
+        <span class="keyword">const</span> posts = <span class="keyword">await</span> <span class="function">fetchPosts</span>(user.id);
+        <span class="keyword">const</span> comments = <span class="keyword">await</span> <span class="function">fetchComments</span>(posts[0].id);
+        
+        <span class="keyword">return</span> { user, posts, comments };
+    } <span class="keyword">catch</span> (error) {
+        <span class="function">console.error</span>(<span class="string">'Error:'</span>, error);
+        <span class="keyword">throw</span> error;
+    }
+}</code></pre>
+                </div>
+
+                <h4>🔀 Parallel Execution with Async/Await</h4>
+                <div class="code-block">
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                    <pre><code><span class="comment">// Sequential execution (slower)</span>
+<span class="keyword">async function</span> <span class="function">sequentialExecution</span>() {
+    <span class="keyword">const</span> user = <span class="keyword">await</span> <span class="function">fetchUser</span>(1);     <span class="comment">// Takes 1s</span>
+    <span class="keyword">const</span> posts = <span class="keyword">await</span> <span class="function">fetchPosts</span>(1);   <span class="comment">// Takes 1s</span>
+    <span class="keyword">const</span> profile = <span class="keyword">await</span> <span class="function">fetchProfile</span>(1); <span class="comment">// Takes 1s</span>
+    
+    <span class="comment">// Total time: 3 seconds</span>
+    <span class="keyword">return</span> { user, posts, profile };
+}
+
+<span class="comment">// Parallel execution (faster)</span>
+<span class="keyword">async function</span> <span class="function">parallelExecution</span>() {
+    <span class="comment">// Start all promises simultaneously</span>
+    <span class="keyword">const</span> userPromise = <span class="function">fetchUser</span>(1);
+    <span class="keyword">const</span> postsPromise = <span class="function">fetchPosts</span>(1);
+    <span class="keyword">const</span> profilePromise = <span class="function">fetchProfile</span>(1);
+    
+    <span class="comment">// Wait for all to complete</span>
+    <span class="keyword">const</span> [user, posts, profile] = <span class="keyword">await</span> <span class="function">Promise.all</span>([
+        userPromise,
+        postsPromise,
+        profilePromise
+    ]);
+    
+    <span class="comment">// Total time: 1 second (all run in parallel)</span>
+    <span class="keyword">return</span> { user, posts, profile };
+}</code></pre>
+                </div>
+
+                <div class="demo-container">
+                    <h4>🎯 Compare Sequential vs Parallel:</h4>
+                    <button class="demo-btn" onclick="demoSequential()">Sequential Demo</button>
+                    <button class="demo-btn" onclick="demoParallel()">Parallel Demo</button>
+                    <div class="output" id="asyncOutput"></div>
+                </div>
+
+                <h4>🎨 Async/Await Best Practices</h4>
+                <div class="code-block">
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                    <pre><code><span class="comment">// 1. Always use try-catch for error handling</span>
+<span class="keyword">async function</span> <span class="function">safeAsyncOperation</span>() {
+    <span class="keyword">try</span> {
+        <span class="keyword">const</span> result = <span class="keyword">await</span> <span class="function">riskyOperation</span>();
+        <span class="keyword">return</span> result;
+    } <span class="keyword">catch</span> (error) {
+        <span class="function">console.error</span>(<span class="string">'Operation failed:'</span>, error.message);
+        <span class="keyword">return</span> <span class="keyword">null</span>; <span class="comment">// or handle gracefully</span>
+    }
+}
+
+<span class="comment">// 2. Use Promise.all for independent operations</span>
+<span class="keyword">async function</span> <span class="function">fetchMultipleResources</span>() {
+    <span class="keyword">try</span> {
+        <span class="keyword">const</span> [users, posts, comments] = <span class="keyword">await</span> <span class="function">Promise.all</span>([
+            <span class="function">fetchUsers</span>(),
+            <span class="function">fetchPosts</span>(),
+            <span class="function">fetchComments</span>()
+        ]);
+        
+        <span class="keyword">return</span> { users, posts, comments };
+    } <span class="keyword">catch</span> (error) {
+        <span class="function">console.error</span>(<span class="string">'Failed to fetch resources:'</span>, error);
+        <span class="keyword">throw</span> error;
+    }
+}
+
+<span class="comment">// 3. Avoid awaiting in loops (use Promise.all instead)</span>
+<span class="keyword">async function</span> <span class="function">processUsersEfficiently</span>(userIds) {
+    <span class="comment">// ❌ Don't do this - sequential processing</span>
+    <span class="comment">// const results = [];</span>
+    <span class="comment">// for (const id of userIds) {</span>
+    <span class="comment">//     const user = await fetchUser(id);</span>
+    <span class="comment">//     results.push(user);</span>
+    <span class="comment">// }</span>
+    
+    <span class="comment">// ✅ Do this - parallel processing</span>
+    <span class="keyword">const</span> promises = userIds.<span class="function">map</span>(id => <span class="function">fetchUser</span>(id));
+    <span class="keyword">const</span> results = <span class="keyword">await</span> <span class="function">Promise.all</span>(promises);
+    <span class="keyword">return</span> results;
+}</code></pre>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 4: Fetch API vs jQuery AJAX -->
+        <section class="section fade-in">
+            <div class="section-header" onclick="toggleSection(this)">
+                <h2>🌐 4. Fetch API vs jQuery AJAX</h2>
+                <span class="toggle-icon">▼</span>
+            </div>
+            <div class="section-content">
+                <div class="explanation">
+                    <h3>Modern HTTP Requests</h3>
+                    <p>The Fetch API provides a modern, promise-based approach to making HTTP requests, replacing the older XMLHttpRequest and providing a cleaner alternative to jQuery AJAX.</p>
+                </div>
+
+                <h4>📊 Comparison Table</h4>
+                <table class="comparison-table">
+                    <thead>
+                        <tr>
+                            <th>Feature</th>
+                            <th>Fetch API</th>
+                            <th>jQuery AJAX</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>Built-in</strong></td>
+                            <td>✅ Native browser API</td>
+                            <td>❌ Requires jQuery library</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Promise-based</strong></td>
+                            <td>✅ Returns promises</td>
+                            <td>✅ Supports promises (jQuery 3.0+)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Browser Support</strong></td>
+                            <td>⚠️ Modern browsers only</td>
+                            <td>✅ Wide browser support</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Bundle Size</strong></td>
+                            <td>✅ No additional size</td>
+                            <td>❌ Adds ~30KB to bundle</td>
+                        </tr>
+                        <tr>
+                            <td><strong>JSON Parsing</strong></td>
+                            <td>⚠️ Manual with .json()</td>
+                            <td>✅ Automatic with dataType</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <h4>🆚 Basic GET Request Comparison</h4>
+                <div class="code-block">
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                    <pre><code><span class="comment">// Fetch API</span>
+<span class="keyword">async function</span> <span class="function">fetchWithFetch</span>() {
+    <span class="keyword">try</span> {
+        <span class="keyword">const</span> response = <span class="keyword">await</span> <span class="function">fetch</span>(<span class="string">'https://jsonplaceholder.typicode.com/posts/1'</span>);
+        
+        <span class="keyword">if</span> (!response.ok) {
+            <span class="keyword">throw</span> <span class="keyword">new</span> <span class="function">Error</span>(`HTTP error! status: ${response.status}`);
+        }
+        
+        <span class="keyword">const</span> data = <span class="keyword">await</span> response.<span class="function">json</span>();
+        <span class="function">console.log</span>(data);
+        <span class="keyword">return</span> data;
+    } <span class="keyword">catch</span> (error) {
+        <span class="function">console.error</span>(<span class="string">'Fetch error:'</span>, error);
+        <span class="keyword">throw</span> error;
+    }
+}
+
+<span class="comment">// jQuery AJAX</span>
+<span class="keyword">function</span> <span class="function">fetchWithJQuery</span>() {
+    <span class="keyword">return</span> $.<span class="function">ajax</span>({
+        url: <span class="string">'https://jsonplaceholder.typicode.com/posts/1'</span>,
+        method: <span class="string">'GET'</span>,
+        dataType: <span class="string">'json'</span>
+    })
+    .<span class="function">done</span>(<span class="keyword">function</span>(data) {
+        <span class="function">console.log</span>(data);
+        <span class="keyword">return</span> data;
+    })
+    .<span class="function">fail</span>(<span class="keyword">function</span>(xhr, status, error) {
+        <span class="function">console.error</span>(<span class="string">'jQuery AJAX error:'</span>, error);
+    });
+}</code></pre>
+                </div>
+
+                <h4>📤 POST Request Examples</h4>
+                <div class="code-block">
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                    <pre><code><span class="comment">// Fetch API POST request</span>
+<span class="keyword">async function</span> <span class="function">createPostFetch</span>(postData) {
+    <span class="keyword">try</span> {
+        <span class="keyword">const</span> response = <span class="keyword">await</span> <span class="function">fetch</span>(<span class="string">'https://jsonplaceholder.typicode.com/posts'</span>, {
+            method: <span class="string">'POST'</span>,
+            headers: {
+                <span class="string">'Content-Type'</span>: <span class="string">'application/json'</span>,
+                <span class="string">'Authorization'</span>: <span class="string">'Bearer your-token-here'</span>
+            },
+            body: <span class="function">JSON.stringify</span>(postData)
+        });
+
+        <span class="keyword">if</span> (!response.ok) {
+            <span class="keyword">throw</span> <span class="keyword">new</span> <span class="function">Error</span>(`HTTP error! status: ${response.status}`);
+        }
+
+        <span class="keyword">const</span> result = <span class="keyword">await</span> response.<span class="function">json</span>();
+        <span class="keyword">return</span> result;
+    } <span class="keyword">catch</span> (error) {
+        <span class="function">console.error</span>(<span class="string">'Error creating post:'</span>, error);
+        <span class="keyword">throw</span> error;
+    }
+}
+
+<span class="comment">// jQuery AJAX POST request</span>
+<span class="keyword">function</span> <span class="function">createPostJQuery</span>(postData) {
+    <span class="keyword">return</span> $.<span class="function">ajax</span>({
+        url: <span class="string">'https://jsonplaceholder.typicode.com/posts'</span>,
+        method: <span class="string">'POST'</span>,
+        contentType: <span class="string">'application/json'</span>,
+        headers: {
+            <span class="string">'Authorization'</span>: <span class="string">'Bearer your-token-here'</span>
+        },
+        data: <span class="function">JSON.stringify</span>(postData),
+        dataType: <span class="string">'json'</span>
+    });
+}</code></pre>
+                </div>
+
+                <div class="demo-container">
+                    <h4>🎯 Live API Demo:</h4>
+                    <button class="demo-btn" onclick="demoFetchAPI()">Test Fetch API</button>
+                    <div class="output" id="fetchOutput"></div>
+                </div>
+
+                <h4>🔧 Advanced Fetch API Features</h4>
+                <div class="code-block">
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                    <pre><code><span class="comment">// Request timeout</span>
+<span class="keyword">async function</span> <span class="function">fetchWithTimeout</span>(url, timeout = 5000) {
+    <span class="keyword">const</span> controller = <span class="keyword">new</span> <span class="function">AbortController</span>();
+    
+    <span class="keyword">const</span> timeoutId = <span class="function">setTimeout</span>(() => controller.<span class="function">abort</span>(), timeout);
+    
+    <span class="keyword">try</span> {
+        <span class="keyword">const</span> response = <span class="keyword">await</span> <span class="function">fetch</span>(url, {
+            signal: controller.signal
+        });
+        
+        <span class="function">clearTimeout</span>(timeoutId);
+        <span class="keyword">return</span> <span class="keyword">await</span> response.<span class="function">json</span>();
+    } <span class="keyword">catch</span> (error) {
+        <span class="function">clearTimeout</span>(timeoutId);
+        
+        <span class="keyword">if</span> (error.name === <span class="string">'AbortError'</span>) {
+            <span class="keyword">throw</span> <span class="keyword">new</span> <span class="function">Error</span>(<span class="string">'Request timeout'</span>);
+        }
+        <span class="keyword">throw</span> error;
+    }
+}
+
+<span class="comment">// Request with retry logic</span>
+<span class="keyword">async function</span> <span class="function">fetchWithRetry</span>(url, options = {}, retries = 3) {
+    <span class="keyword">for</span> (<span class="keyword">let</span> i = 0; i <= retries; i++) {
+        <span class="keyword">try</span> {
+            <span class="keyword">const</span> response = <span class="keyword">await</span> <span class="function">fetch</span>(url, options);
+            
+            <span class="keyword">if</span> (!response.ok) {
+                <span class="keyword">throw</span> <span class="keyword">new</span> <span class="function">Error</span>(`HTTP error! status: ${response.status}`);
+            }
+            
+            <span class="keyword">return</span> response;
+        } <span class="keyword">catch</span> (error) {
+            <span class="keyword">if</span> (i === retries) <span class="keyword">throw</span> error;
+            
+            <span class="function">console.warn</span>(`Request failed, retrying... (${i + 1}/${retries})`);
+            <span class="keyword">await</span> <span class="keyword">new</span> <span class="function">Promise</span>(resolve => <span class="function">setTimeout</span>(resolve, 1000 * (i + 1)));
+        }
+    }
+}</code></pre>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 5: Error Handling -->
+        <section class="section fade-in">
+            <div class="section-header" onclick="toggleSection(this)">
+                <h2>🚨 5. Error Handling in Async Operations</h2>
+                <span class="toggle-icon">▼</span>
+            </div>
+            <div class="section-content">
+                <div class="explanation">
+                    <h3>Why Error Handling Matters</h3>
+                    <p>Proper error handling in asynchronous operations is crucial for creating robust applications. Network requests can fail, APIs can be unavailable, and data can be malformed.</p>
+                </div>
+
+                <h4>🔍 Types of Errors in Async Operations</h4>
+                <div class="explanation">
+                    <ul>
+                        <li><span class="highlight">Network Errors</span>: Connection issues, timeouts</li>
+                        <li><span class="highlight">HTTP Errors</span>: 404, 500, 401, etc.</li>
+                        <li><span class="highlight">Parsing Errors</span>: Invalid JSON, malformed data</li>
+                        <li><span class="highlight">Logic Errors</span>: Bugs in your code</li>
+                    </ul>
+                </div>
+
+                <h4>🎯 Promise Error Handling</h4>
+                <div class="code-block">
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                    <pre><code><span class="comment">// Basic promise error handling</span>
+<span class="function">fetch</span>(<span class="string">'https://api.example.com/data'</span>)
+    .<span class="function">then</span>(response => {
+        <span class="keyword">if</span> (!response.ok) {
+            <span class="keyword">throw</span> <span class="keyword">new</span> <span class="function">Error</span>(`HTTP error! status: ${response.status}`);
+        }
+        <span class="keyword">return</span> response.<span class="function">json</span>();
+    })
+    .<span class="function">then</span>(data => {
+        <span class="function">console.log</span>(<span class="string">'Success:'</span>, data);
+    })
+    .<span class="function">catch</span>(error => {
+        <span class="function">console.error</span>(<span class="string">'Error occurred:'</span>, error.message);
+    });
+
+<span class="comment">// Multiple catch blocks for different error types</span>
+<span class="keyword">function</span> <span class="function">handleApiCall</span>() {
+    <span class="keyword">return</span> <span class="function">fetch</span>(<span class="string">'https://api.example.com/users'</span>)
+        .<span class="function">then</span>(response => {
+            <span class="keyword">if</span> (!response.ok) {
+                <span class="keyword">switch</span> (response.status) {
+                    <span class="keyword">case</span> 404:
+                        <span class="keyword">throw</span> <span class="keyword">new</span> <span class="function">Error</span>(<span class="string">'User not found'</span>);
+                    <span class="keyword">case</span> 401:
+                        <span class="keyword">throw</span> <span class="keyword">new</span> <span class="function">Error</span>(<span class="string">'Unauthorized access'</span>);
+                    <span class="keyword">case</span> 500:
+                        <span class="keyword">throw</span> <span class="keyword">new</span> <span class="function">Error</span>(<span class="string">'Server error'</span>);
+                    <span class="keyword">default</span>:
+                        <span class="keyword">throw</span> <span class="keyword">new</span> <span class="function">Error</span>(`HTTP error! status: ${response.status}`);
+                }
+            }
+            <span class="keyword">return</span> response.<span class="function">json</span>();
+        })
+        .<span class="function">catch</span>(error => {
+            <span class="function">console.error</span>(<span class="string">'API Error:'</span>, error.message);
+            <span class="keyword">throw</span> error; <span class="comment">// Re-throw for caller to handle</span>
+        });
+}</code></pre>
+                </div>
+
+                <h4>⚡ Async/Await Error Handling</h4>
+                <div class="code-block">
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                    <pre><code><span class="comment">// Basic try-catch with async/await</span>
+<span class="keyword">async function</span> <span class="function">fetchUserData</span>(userId) {
+    <span class="keyword">try</span> {
+        <span class="keyword">const</span> response = <span class="keyword">await</span> <span class="function">fetch</span>(`<span class="string">https://api.example.com/users/${userId}</span>`);
+        
+        <span class="keyword">if</span> (!response.ok) {
+            <span class="keyword">throw</span> <span class="keyword">new</span> <span class="function">Error</span>(`HTTP error! status: ${response.status}`);
+        }
+        
+        <span class="keyword">const</span> userData = <span class="keyword">await</span> response.<span class="function">json</span>();
+        <span class="keyword">return</span> userData;
+    } <span class="keyword">catch</span> (error) {
+        <span class="function">console.error</span>(<span class="string">'Failed to fetch user data:'</span>, error.message);
+        <span class="keyword">return</span> <span class="keyword">null</span>; <span class="comment">// Return default value</span>
+    }
+}
+
+<span class="comment">// Advanced error handling with custom error classes</span>
+<span class="keyword">class</span> <span class="function">APIError</span> <span class="keyword">extends</span> <span class="function">Error</span> {
+    <span class="function">constructor</span>(message, status) {
+        <span class="keyword">super</span>(message);
+        <span class="keyword">this</span>.name = <span class="string">'APIError'</span>;
+        <span class="keyword">this</span>.status = status;
+    }
+}
+
+<span class="keyword">class</span> <span class="function">ValidationError</span> <span class="keyword">extends</span> <span class="function">Error</span> {
+    <span class="function">constructor</span>(message, field) {
+        <span class="keyword">super</span>(message);
+        <span class="keyword">this</span>.name = <span class="string">'ValidationError'</span>;
+        <span class="keyword">this</span>.field = field;
+    }
+}
+
+<span class="keyword">async function</span> <span class="function">advancedErrorHandling</span>(userData) {
+    <span class="keyword">try</span> {
+        <span class="comment">// Validate input</span>
+        <span class="keyword">if</span> (!userData.email) {
+            <span class="keyword">throw</span> <span class="keyword">new</span> <span class="function">ValidationError</span>(<span class="string">'Email is required'</span>, <span class="string">'email'</span>);
+        }
+        
+        <span class="comment">// Make API call</span>
+        <span class="keyword">const</span> response = <span class="keyword">await</span> <span class="function">fetch</span>(<span class="string">'https://api.example.com/users'</span>, {
+            method: <span class="string">'POST'</span>,
+            body: <span class="function">JSON.stringify</span>(userData),
+            headers: { <span class="string">'Content-Type'</span>: <span class="string">'application/json'</span> }
+        });
+        
+        <span class="keyword">if</span> (!response.ok) {
+            <span class="keyword">throw</span> <span class="keyword">new</span> <span class="function">APIError</span>(`Server responded with ${response.status}`, response.status);
+        }
+        
+        <span class="keyword">return</span> <span class="keyword">await</span> response.<span class="function">json</span>();
+        
+    } <span class="keyword">catch</span> (error) {
+        <span class="keyword">if</span> (error <span class="keyword">instanceof</span> <span class="function">ValidationError</span>) {
+            <span class="function">console.error</span>(<span class="string">'Validation error:'</span>, error.message, <span class="string">'Field:'</span>, error.field);
+        } <span class="keyword">else if</span> (error <span class="keyword">instanceof</span> <span class="function">APIError</span>) {
+            <span class="function">console.error</span>(<span class="string">'API error:'</span>, error.message, <span class="string">'Status:'</span>, error.status);
+        } <span class="keyword">else</span> {
+            <span class="function">console.error</span>(<span class="string">'Unexpected error:'</span>, error.message);
+        }
+        
+        <span class="keyword">throw</span> error; <span class="comment">// Re-throw for caller</span>
+    }
+}</code></pre>
+                </div>
+
+                <h4>🛡️ Error Handling Best Practices</h4>
+                <div class="code-block">
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                    <pre><code><span class="comment">// 1. Create a centralized error handler</span>
+<span class="keyword">class</span> <span class="function">ErrorHandler</span> {
+    <span class="keyword">static</span> <span class="function">handle</span>(error, context = <span class="string">'Unknown'</span>) {
+        <span class="keyword">const</span> errorInfo = {
+            message: error.message,
+            context,
+            timestamp: <span class="keyword">new</span> <span class="function">Date</span>().<span class="function">toISOString</span>(),
+            stack: error.stack
+        };
+        
+        <span class="comment">// Log to console (in development)</span>
+        <span class="keyword">if</span> (process.env.NODE_ENV === <span class="string">'development'</span>) {
+            <span class="function">console.error</span>(<span class="string">'Error:'</span>, errorInfo);
+        }
+        
+        <span class="comment">// Send to error reporting service (in production)</span>
+        <span class="keyword">if</span> (process.env.NODE_ENV === <span class="string">'production'</span>) {
+            <span class="keyword">this</span>.<span class="function">sendToErrorService</span>(errorInfo);
+        }
+        
+        <span class="keyword">return</span> <span class="keyword">this</span>.<span class="function">getUserFriendlyMessage</span>(error);
+    }
+    
+    <span class="keyword">static</span> <span class="function">getUserFriendlyMessage</span>(error) {
+        <span class="keyword">if</span> (error <span class="keyword">instanceof</span> <span class="function">ValidationError</span>) {
+            <span class="keyword">return</span> <span class="string">'Please check your input and try again.'</span>;
+        }
+        <span class="keyword">if</span> (error <span class="keyword">instanceof</span> <span class="function">APIError</span>) {
+            <span class="keyword">return</span> <span class="string">'Service temporarily unavailable. Please try again later.'</span>;
+        }
+        <span class="keyword">return</span> <span class="string">'An unexpected error occurred. Please try again.'</span>;
+    }
+    
+    <span class="keyword">static</span> <span class="function">sendToErrorService</span>(errorInfo) {
+        <span class="comment">// Implementation for error reporting service</span>
+        <span class="function">console.log</span>(<span class="string">'Sending to error service:'</span>, errorInfo);
+    }
+}
+
+<span class="comment">// 2. Use the error handler in your async functions</span>
+<span class="keyword">async function</span> <span class="function">robustApiCall</span>(endpoint, options = {}) {
+    <span class="keyword">try</span> {
+        <span class="keyword">const</span> response = <span class="keyword">await</span> <span class="function">fetch</span>(endpoint, options);
+        
+        <span class="keyword">if</span> (!response.ok) {
+            <span class="keyword">throw</span> <span class="keyword">new</span> <span class="function">APIError</span>(`HTTP ${response.status}`, response.status);
+        }
+        
+        <span class="keyword">return</span> <span class="keyword">await</span> response.<span class="function">json</span>();
+    } <span class="keyword">catch</span> (error) {
+        <span class="keyword">const</span> userMessage = <span class="function">ErrorHandler.handle</span>(error, `API call to ${endpoint}`);
+        
+        <span class="comment">// You can either throw the error or return a safe fallback</span>
+        <span class="keyword">throw</span> <span class="keyword">new</span> <span class="function">Error</span>(userMessage);
+    }
+}</code></pre>
+                </div>
+
+                <div class="demo-container">
+                    <h4>🎯 Error Handling Demo:</h4>
+                    <button class="demo-btn" onclick="demoErrorHandling()">Test Error Scenarios</button>
+                    <div class="output" id="errorOutput"></div>
+                </div>
+
+                <h4>🔄 Graceful Degradation Example</h4>
+                <div class="code-block">
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                    <pre><code><span class="comment">// Example of graceful degradation</span>
+<span class="keyword">async function</span> <span class="function">loadUserDashboard</span>(userId) {
+    <span class="keyword">const</span> dashboardData = {
+        user: <span class="keyword">null</span>,
+        posts: [],
+        notifications: [],
+        preferences: {}
+    };
+    
+    <span class="keyword">try</span> {
+        <span class="comment">// Try to load user data</span>
+        dashboardData.user = <span class="keyword">await</span> <span class="function">fetchUser</span>(userId);
+    } <span class="keyword">catch</span> (error) {
+        <span class="function">console.warn</span>(<span class="string">'Failed to load user data:'</span>, error.message);
+        <span class="comment">// Use fallback data</span>
+        dashboardData.user = { id: userId, name: <span class="string">'Guest User'</span> };
+    }
+    
+    <span class="keyword">try</span> {
+        <span class="comment">// Try to load posts</span>
+        dashboardData.posts = <span class="keyword">await</span> <span class="function">fetchUserPosts</span>(userId);
+    } <span class="keyword">catch</span> (error) {
+        <span class="function">console.warn</span>(<span class="string">'Failed to load posts:'</span>, error.message);
+        <span class="comment">// Posts remain empty array</span>
+    }
+    
+    <span class="keyword">try</span> {
+        <span class="comment">// Try to load notifications</span>
+        dashboardData.notifications = <span class="keyword">await</span> <span class="function">fetchNotifications</span>(userId);
+    } <span class="keyword">catch</span> (error) {
+        <span class="function">console.warn</span>(<span class="string">'Failed to load notifications:'</span>, error.message);
+        <span class="comment">// Notifications remain empty array</span>
+    }
+    
+    <span class="keyword">return</span> dashboardData;
+}</code></pre>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        // Toggle section functionality
+        function toggleSection(header) {
+            const section = header.parentElement;
+            section.classList.toggle('active');
+            updateProgress();
+        }
+
+        // Copy code functionality
+        function copyCode(button) {
+            const codeBlock = button.nextElementSibling;
+            const code = codeBlock.textContent;
+            
+            navigator.clipboard.writeText(code).then(() => {
+                const originalText = button.textContent;
+                button.textContent = 'Copied!';
+                button.classList.add('copied');
+                
+                setTimeout(() => {
+                    button.textContent = originalText;
+                    button.classList.remove('copied');
+                }, 2000);
+            }).catch(err => {
+                console.error('Failed to copy code:', err);
+                button.textContent = 'Copy Failed';
+                setTimeout(() => {
+                    button.textContent = 'Copy';
+                }, 2000);
+            });
+        }
+
+        // Update progress bar
+        function updateProgress() {
+            const sections = document.querySelectorAll('.section');
+            const activeSections = document.querySelectorAll('.section.active');
+            const progress = (activeSections.length / sections.length) * 100;
+            document.getElementById('progressFill').style.width = `${progress}%`;
+        }
+
+        // Demo functions
+        function demoCallback() {
+            const output = document.getElementById('callbackOutput');
+            output.textContent = 'Running callback demo...\n';
+            
+            function simulateAsyncOperation(message, delay, callback) {
+                setTimeout(() => {
+                    output.textContent += `${message} (after ${delay}ms)\n`;
+                    callback();
+                }, delay);
+            }
+            
+            simulateAsyncOperation('First operation completed', 1000, () => {
+                simulateAsyncOperation('Second operation completed', 1500, () => {
+                    simulateAsyncOperation('Third operation completed', 800, () => {
+                        output.textContent += 'All operations finished!';
+                    });
+                });
+            });
+        }
+
+        function demoPromiseChain() {
+            const output = document.getElementById('promiseOutput');
+            output.textContent = 'Running promise chain demo...\n';
+            
+            function createPromise(message, delay) {
+                return new Promise(resolve => {
+                    setTimeout(() => {
+                        output.textContent += `${message} (after ${delay}ms)\n`;
+                        resolve(message);
+                    }, delay);
+                });
+            }
+            
+            createPromise('Fetching user data', 1000)
+                .then(() => createPromise('Fetching user posts', 1200))
+                .then(() => createPromise('Fetching post comments', 800))
+                .then(() => {
+                    output.textContent += 'Promise chain completed successfully!';
+                })
+                .catch(error => {
+                    output.textContent += `Error: ${error.message}`;
+                });
+        }
+
+        function demoSequential() {
+            const output = document.getElementById('asyncOutput');
+            output.textContent = 'Running sequential demo...\n';
+            const startTime = Date.now();
+            
+            async function sequentialDemo() {
+                try {
+                    await simulateApiCall('User data', 1000);
+                    await simulateApiCall('Posts data', 1000);
+                    await simulateApiCall('Profile data', 1000);
+                    
+                    const endTime = Date.now();
+                    output.textContent += `Sequential execution completed in ${endTime - startTime}ms`;
+                } catch (error) {
+                    output.textContent += `Error: ${error.message}`;
+                }
+            }
+            
+            function simulateApiCall(type, delay) {
+                return new Promise(resolve => {
+                    setTimeout(() => {
+                        output.textContent += `${type} fetched (${delay}ms)\n`;
+                        resolve();
+                    }, delay);
+                });
+            }
+            
+            sequentialDemo();
+        }
+
+        function demoParallel() {
+            const output = document.getElementById('asyncOutput');
+            output.textContent = 'Running parallel demo...\n';
+            const startTime = Date.now();
+            
+            async function parallelDemo() {
+                try {
+                    const promises = [
+                        simulateApiCall('User data', 1000),
+                        simulateApiCall('Posts data', 1200),
+                        simulateApiCall('Profile data', 800)
+                    ];
+                    
+                    await Promise.all(promises);
+                    
+                    const endTime = Date.now();
+                    output.textContent += `Parallel execution completed in ${endTime - startTime}ms`;
+                } catch (error) {
+                    output.textContent += `Error: ${error.message}`;
+                }
+            }
+            
+            function simulateApiCall(type, delay) {
+                return new Promise(resolve => {
+                    setTimeout(() => {
+                        output.textContent += `${type} fetched (${delay}ms)\n`;
+                        resolve();
+                    }, delay);
+                });
+            }
+            
+            parallelDemo();
+        }
+
+        function demoFetchAPI() {
+            const output = document.getElementById('fetchOutput');
+            output.textContent = 'Testing Fetch API with JSONPlaceholder...\n';
+            
+            async function testFetch() {
+                try {
+                    const response = await fetch('https://jsonplaceholder.typicode.com/posts/1');
+                    
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+                    
+                    const data = await response.json();
+                    output.textContent += `Success! Fetched post:\n`;
+                    output.textContent += `Title: ${data.title}\n`;
+                    output.textContent += `Body: ${data.body.substring(0, 100)}...`;
+                } catch (error) {
+                    output.textContent += `Fetch failed: ${error.message}`;
+                }
+            }
+            
+            testFetch();
+        }
+
+        function demoErrorHandling() {
+            const output = document.getElementById('errorOutput');
+            output.textContent = 'Testing different error scenarios...\n';
+            
+            // Simulate different types of errors
+            const errorScenarios = [
+                {
+                    name: 'Network Error',
+                    promise: fetch('https://nonexistent-api-url-12345.com/data')
+                },
+                {
+                    name: 'HTTP 404 Error',
+                    promise: fetch('https://jsonplaceholder.typicode.com/posts/99999')
+                },
+                {
+                    name: 'Successful Request',
+                    promise: fetch('https://jsonplaceholder.typicode.com/posts/1')
+                }
+            ];
+            
+            async function testErrorHandling() {
+                for (const scenario of errorScenarios) {
+                    try {
+                        output.textContent += `\nTesting ${scenario.name}...\n`;
+                        const response = await scenario.promise;
+                        
+                        if (!response.ok) {
+                            throw new Error(`HTTP error! status: ${response.status}`);
+                        }
+                        
+                        const data = await response.json();
+                        output.textContent += `✅ Success: ${data.title || 'Data received'}\n`;
+                    } catch (error) {
+                        if (error.name === 'TypeError') {
+                            output.textContent += `❌ Network Error: ${error.message}\n`;
+                        } else {
+                            output.textContent += `❌ Error: ${error.message}\n`;
+                        }
+                    }
+                }
+            }
+            
+            testErrorHandling();
+        }
+
+        // Initialize page
+        document.addEventListener('DOMContentLoaded', function() {
+            // Add fade-in animation to sections with delay
+            const sections = document.querySelectorAll('.section');
+            sections.forEach((section, index) => {
+                setTimeout(() => {
+                    section.style.opacity = '0';
+                    section.style.transform = 'translateY(20px)';
+                    section.style.transition = 'all 0.6s ease';
+                    
+                    setTimeout(() => {
+                        section.style.opacity = '1';
+                        section.style.transform = 'translateY(0)';
+                    }, 100);
+                }, index * 200);
+            });
+            
+            // Auto-expand first section
+            const firstSection = document.querySelector('.section');
+            if (firstSection) {
+                firstSection.classList.add('active');
+                updateProgress();
+            }
+            
+            // Add pulse animation to demo buttons
+            const demoButtons = document.querySelectorAll('.demo-btn');
+            demoButtons.forEach(button => {
+                button.addEventListener('mouseenter', () => {
+                    button.classList.add('pulse');
+                });
+                
+                button.addEventListener('mouseleave', () => {
+                    button.classList.remove('pulse');
+                });
+            });
+        });
+
+        // Add smooth scrolling for better UX
+        document.querySelectorAll('.section-header').forEach(header => {
+            header.addEventListener('click', function() {
+                setTimeout(() => {
+                    this.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }, 300);
+            });
+        });
+
+        // Keyboard navigation
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                // Close all sections
+                document.querySelectorAll('.section.active').forEach(section => {
+                    section.classList.remove('active');
+                });
+                updateProgress();
+            }
+        });
+
+        // Add intersection observer for animations
+        const observerOptions = {
+            threshold: 0.1,
+            rootMargin: '0px 0px -50px 0px'
+        };
+
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.style.animation = 'fadeIn 0.6s ease-in forwards';
+                }
+            });
+        }, observerOptions);
+
+        // Observe all code blocks for animation
+        document.addEventListener('DOMContentLoaded', () => {
+            document.querySelectorAll('.code-block, .explanation, .demo-container').forEach(el => {
+                observer.observe(el);
+            });
+        });
+    </script>
+</body>
+</html>
